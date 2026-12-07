@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/Addons.js';
 import { GUI } from 'three/examples/jsm/libs/lil-gui.module.min.js';
 
-// TODO: Limit so objects can not be moved outside of gridhelper
+const GRID_SIZE = 20;
+const GRID_HALF = GRID_SIZE / 2;
 
 const scene = new THREE.Scene();
 
@@ -21,14 +22,16 @@ const directionalLight = new THREE.DirectionalLight(0xffffff, 2.5);
 directionalLight.position.set(4, 6, 5);
 scene.add(directionalLight);
 
-scene.add(new THREE.GridHelper(20, 20));
+scene.add(new THREE.GridHelper(GRID_SIZE, 20));
 
 const pickables = [];
-const colors = [0xff0000, 0x00ff00, 0x0000ff, 0xffff00];
+const colors = [0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0xff00ff];
 
-for (let i = 0; i < 4; i++) {
+for (let i = 0; i < 5; i++) {
   let geometry;
-  if (i % 2 === 0) {
+  if (i === 4) {
+    geometry = new THREE.ConeGeometry(0.5, 1, 32);
+  } else if (i % 2 === 0) {
     geometry = new THREE.BoxGeometry(1, 1, 1);
   } else {
     geometry = new THREE.SphereGeometry(0.5, 32, 16);
@@ -36,7 +39,10 @@ for (let i = 0; i < 4; i++) {
   const material = new THREE.MeshStandardMaterial({ color: colors[i] });
   const mesh = new THREE.Mesh(geometry, material);
 
-  mesh.position.set(-4 + i * 3, 0.5, 0);
+  geometry.computeBoundingBox();
+  mesh.userData.halfSize = geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+
+  mesh.position.set(-6 + i * 3, 0.5, 0);
   scene.add(mesh);
   pickables.push(mesh);
 }
@@ -82,8 +88,9 @@ renderer.domElement.addEventListener('pointermove', (event) => {
   updatePointer(event);
   rayCaster.setFromCamera(pointer, camera);
   if (rayCaster.ray.intersectPlane(plane, intersect)) {
-    selected.position.x = intersect.x;
-    selected.position.z = intersect.z;
+    const half = selected.userData.halfSize;
+    selected.position.x = THREE.MathUtils.clamp(intersect.x, -GRID_HALF + half.x, GRID_HALF - half.x);
+    selected.position.z = THREE.MathUtils.clamp(intersect.z, -GRID_HALF + half.z, GRID_HALF - half.z);
   }
 })
 
